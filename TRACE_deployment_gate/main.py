@@ -15,20 +15,20 @@ try:
 except Exception:  # pragma: no cover
     def tqdm(x, *args, **kwargs):
         return x
-from experiments.deployment_gate.dataset_loader import get_dataloaders
-from experiments.deployment_gate.model_factory import get_resnet50, load_checkpoint
-from experiments.deployment_gate.training import evaluate, train_candidate_models, train_source_model
+from .dataset_loader import get_dataloaders
+from .model_factory import get_resnet50, load_checkpoint
+from .training import evaluate, train_candidate_models, train_source_model
 
 # New and existing metric imports
-from experiments.deployment_gate.metrics.trace import calculate_trace_bound
-from experiments.deployment_gate.metrics.disagreement import compute_entropy, compute_symmetric_kl
-from experiments.deployment_gate.metrics.divergences import calculate_mmd
-from experiments.deployment_gate.metrics.domain_classifier import train_domain_classifier_and_iw
-from experiments.deployment_gate.metrics.instrumentation import run_with_cost
-from experiments.deployment_gate.metrics.mahalanobis import compute_mahalanobis
-from experiments.deployment_gate.metrics.ood_scores import calculate_ood_scores
-from experiments.deployment_gate.metrics.model_change import compute_outdisc_metrics, compute_ece_shift
-from experiments.deployment_gate.metrics.shift import compute_shift_metrics
+from .metrics.trace import calculate_trace_bound
+from .metrics.disagreement import compute_entropy, compute_symmetric_kl
+from .metrics.divergences import calculate_mmd
+from .metrics.domain_classifier import train_domain_classifier_and_iw
+from .metrics.instrumentation import run_with_cost
+from .metrics.mahalanobis import compute_mahalanobis
+from .metrics.ood_scores import calculate_ood_scores
+from .metrics.model_change import compute_outdisc_metrics, compute_ece_shift
+from .metrics.shift import compute_shift_metrics
 
 
 def _load_config(path: str) -> Dict[str, Any]:

@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from experiments.deployment_gate.model_factory import get_resnet50
+from ..model_factory import get_resnet50
 try:
     from tqdm.auto import tqdm
 except Exception:  # pragma: no cover
@@ -52,41 +52,18 @@ def _extract_features(backbone: nn.Module, data_loader, device: str) -> torch.Te
 
 
 def _compute_sinkhorn_w1(X: torch.Tensor, Y: torch.Tensor) -> float:
-    # Prefer geomloss if available
-    try:
-        from geomloss import SamplesLoss  # type: ignore
+    """Experimental repair: one explicit p=1 debiased Sinkhorn backend.
 
-        # Keep blur moderate for stability; allow override via env
-        blur = float(os.environ.get("trace_SINKHORN_BLUR", "0.1"))
-        max_iters = int(os.environ.get("trace_SINKHORN_ITERS", "200"))
-        loss_fn = SamplesLoss("sinkhorn", p=1, blur=blur, backend="tensorized", max_iter=max_iters)
-        # Move to GPU if available for speed
-        dev = X.device
-        if torch.cuda.is_available():
-            dev = torch.device("cuda")
-        Xg = X.to(dev, non_blocking=True)
-        Yg = Y.to(dev, non_blocking=True)
-        val = loss_fn(Xg, Yg).item()
-        return float(val)
-    except Exception:
-        # Fallback options
-        try:
-            import ot  # type: ignore
+    Historical name retained for call compatibility; this is not exact W1.
+    No silent change to POT, squared cost, or mean pairwise distance.
+    This repair does not identify the backend used in historical results.
+    """
+    from geomloss import SamplesLoss
 
-            # POT expects cpu numpy for sinkhorn2; use squared euclidean cost
-            Xc = X.detach().cpu()
-            Yc = Y.detach().cpu()
-            M = torch.cdist(Xc, Yc, p=2) ** 2
-            a = torch.full((Xc.size(0),), 1.0 / Xc.size(0), dtype=torch.float64)
-            b = torch.full((Yc.size(0),), 1.0 / Yc.size(0), dtype=torch.float64)
-            reg = 0.05
-            val = ot.sinkhorn2(a.numpy(), b.numpy(), M.double().numpy(), reg)[0]
-            # Convert cost to an approximate W1 by sqrt (since cost used squared distances)
-            return float(val ** 0.5)
-        except Exception:
-            # Last-resort proxy: mean pairwise distance (not exact W1)
-            with torch.no_grad():
-                return float(torch.cdist(X, Y, p=2).mean().item())
+    blur = float(os.environ.get("trace_SINKHORN_BLUR", "0.1"))
+    loss_fn = SamplesLoss("sinkhorn", p=1, blur=blur,
+                          backend="tensorized", debias=True)
+    return float(loss_fn(X, Y).item())
 
 
 def _estimate_lipschitz_input(model: nn.Module, data_loader, device: str, quantile: float = 0.99) -> float:
@@ -236,18 +213,18 @@ def calculate_trace_bound(
         w1_term = float(_CACHED_W1_VALUE)
     else:
         backbone_q = _build_frozen_imagenet_backbone().to(device)
-    # Feature distributions (stay on device; _compute_sinkhorn_w1 will move as needed)
-    src_feats = _extract_features(backbone_q, source_val_loader, device)
-    tgt_feats = _extract_features(backbone_q, target_train_loader, device)
+        # All transport work belongs to the cache-miss path.
+        src_feats = _extract_features(backbone_q, source_val_loader, device)
+        tgt_feats = _extract_features(backbone_q, target_train_loader, device)
 
-    # Optional cap for W1 computation size (to avoid very slow/oom OT)
-    max_w1 = int(os.environ.get("trace_MAX_W1_SAMPLES", "6000"))
-    if max_w1 > 0:
-        n = min(src_feats.size(0), tgt_feats.size(0), max_w1)
-        if src_feats.size(0) > n:
-            src_feats = src_feats[:n]
-        if tgt_feats.size(0) > n:
-            tgt_feats = tgt_feats[:n]
+        # A nonpositive cap means use all features, not skip computation.
+        max_w1 = int(os.environ.get("trace_MAX_W1_SAMPLES", "6000"))
+        if max_w1 > 0:
+            n = min(src_feats.size(0), tgt_feats.size(0), max_w1)
+            if src_feats.size(0) > n:
+                src_feats = src_feats[:n]
+            if tgt_feats.size(0) > n:
+                tgt_feats = tgt_feats[:n]
         w1_term = _compute_sinkhorn_w1(src_feats, tgt_feats) if (src_feats.numel() and tgt_feats.numel()) else 0.0
         if cache_enabled:
             _CACHED_W1_VALUE = float(w1_term)

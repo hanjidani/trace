@@ -10,7 +10,7 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader
 
-from experiments.deployment_gate.model_factory import get_resnet50
+from .model_factory import get_resnet50
 
 
 def _set_seed(seed: int) -> None:

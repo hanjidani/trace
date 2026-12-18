@@ -68,12 +68,15 @@ cd ..
 ```
 
 ### 3. Run the Full Experiment
+> **Note on this version.** This code includes fixes made after the paper's experiments were run: package-relative imports (run it as a module with `python -m`, as shown below), correct control flow when the transport cache is hit, a non-positive `trace_MAX_W1_SAMPLES` now means "use all samples", and the transport distance always uses one explicit backend (GeomLoss debiased Sinkhorn, p=1) with no silent fallbacks. These fixes have only been unit-tested; a full DomainNet rerun has not been done, so numbers may differ from those reported in the paper.
+
 Run the `main.py` script to train the source model, all 20 candidates, and perform the deployment gate analysis. The results will be saved to `experiments/deployment_gate/results/deployment_gate_results.csv`.
 ```bash
 # This may take a significant amount of time and requires a GPU.
 # The --train-source and --train-candidates flags ensure all models are trained from scratch.
-python main.py \
-    --config configs/domainnet.yaml \
+# Run from the repository root (the folder containing TRACE_deployment_gate/)
+python -m TRACE_deployment_gate.main \
+    --config TRACE_deployment_gate/configs/domainnet.yaml \
     --train-source \
     --train-candidates
 ```
@@ -88,7 +91,7 @@ python analyze_results.py --csv experiments/deployment_gate/results/deployment_g
 ### 5. Run on New Dataset
 ```bash
 # Create your config file (see SETUP_GUIDE_New_Dataset.md)
-python main.py --config configs/your_dataset.yaml
+python -m TRACE_deployment_gate.main --config TRACE_deployment_gate/configs/your_dataset.yaml
 ```
 
 ## Key Results
