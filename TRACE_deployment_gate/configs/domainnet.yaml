@@ -1,0 +1,33 @@
+# DomainNet experiment configuration
+experiment_name: "deployment_gate_domainnet"
+
+# Data
+data_root: "/path/to/domainnet"  # set to your DomainNet root path
+source_domain: "real"           # one of: clipart, infograph, painting, quickdraw, real, sketch
+target_domain: "sketch"         # one of: clipart, infograph, painting, quickdraw, real, sketch
+num_classes: 345
+
+# Training
+batch_size: 64
+num_workers: 2
+learning_rate: 0.0001
+weight_decay: 0.0005
+max_epochs: 10
+val_split: 0.1
+
+# Candidate models
+num_candidates: 20
+candidate_lr_choices: [0.0001, 0.00005, 0.00001]
+candidate_epoch_choices: [1, 2, 3]
+
+# Deployment gate
+tau: 0.05
+
+# Checkpoints and results
+output_dir: "experiments/deployment_gate/results"
+save_every: 1
+resume: false
+
+# Misc
+seed: 42
+device: "cuda"

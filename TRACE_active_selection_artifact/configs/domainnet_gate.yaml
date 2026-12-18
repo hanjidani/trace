@@ -1,0 +1,51 @@
+# DomainNet Configuration for the Deployment Gate Experiment
+# Source/Anchor: real -> Target: sketch
+
+dataset:
+  name: "domainnet"
+  data_root: "data/domainnet"
+  source_domain: "real"
+  target_domain: "sketch"
+  num_classes: 345
+  image_size: 224
+
+model:
+  backbone: "resnet50"
+  pretrained: true
+  feature_dim: 2048
+
+source_model_training:
+  epochs: 15
+  batch_size: 64
+  learning_rate: 1e-4
+  weight_decay: 1e-4
+  num_workers: 8
+  mixed_precision: true
+
+candidate_model_finetuning:
+  # We generate 20 candidates by sweeping learning rate and epochs
+  num_candidates: 20
+  epochs_list: [1, 3, 5, 8]
+  lr_list: [1e-4, 5e-5, 1e-5, 5e-6, 1e-6]
+  batch_size: 64
+  num_workers: 8
+
+gate_metrics:
+  # -MSP (negated max softmax probability) baseline
+  -msp:
+    enabled: true
+  # TRACE-W (Wasserstein-based)
+  trace_w:
+    enabled: true
+  # TRACE-MMD (MMD-based)
+  trace_mmd:
+    enabled: true
+
+output:
+  save_dir: "outputs"
+  results_csv_name: "gate_metrics.csv"
+
+system:
+  seed: 1337
+  deterministic: true
+  device: "cuda"
